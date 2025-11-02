@@ -1,0 +1,38 @@
+# RoboMaster S1 Joystick Teleoperation Configuration
+# This file contains joystick mappings and control parameters
+# Layout matches embedded_joystick_control for consistency
+
+s1_joystick_teleop:
+  ros__parameters:
+    # Joystick axis mappings - CORRECTED for Logitech F310 actual layout
+    # Based on actual testing: axis 2 is left trigger, axis 3 is right stick X
+    axis_linear_x: 1        #7 Left stick Y-axis (forward/backward) - inverted for natural control
+    axis_linear_y: 0        #6 Left stick X-axis (strafe left/right)  
+    axis_angular_z: 2       #3 Right stick X-axis (rotation) - CORRECTED from 2 to 3!
+    
+    # Button mappings - Xbox/Logitech F310 style
+    button_deadman: 5       # Right bumper (RB) - must hold to enable movement
+    button_turbo: 4         # Left bumper (LB) - turbo speed mode  
+    button_slow: 6          # Back button - slow speed mode
+    button_estop: 7         # Start button - emergency stop
+    
+    # Speed limits
+    max_linear_velocity: 2.0     # Maximum linear velocity [m/s]
+    max_angular_velocity: 3.0    # Maximum angular velocity [rad/s]
+    
+    # Speed modifiers
+    turbo_multiplier: 1.5        # Speed multiplier for turbo mode
+    slow_multiplier: 0.3         # Speed multiplier for slow mode
+    
+    # Control parameters
+    deadzone_threshold: 0.1      # Joystick deadzone (0.0-1.0)
+    cmd_vel_timeout: 0.2         # Command timeout [seconds]
+    publish_rate: 20.0           # Publishing frequency [Hz]
+
+# Joy node parameters
+joy:
+  ros__parameters:
+    device_id: 0                 # Joystick device ID
+    deadzone: 0.05              # Hardware deadzone
+    autorepeat_rate: 20.0       # Auto-repeat rate [Hz]
+    coalesce_interval: 0.001    # Coalesce interval [seconds]
