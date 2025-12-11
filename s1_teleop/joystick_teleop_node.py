@@ -62,6 +62,11 @@ class S1JoystickTeleop(Node):
         # Control parameters
         self.declare_parameter('cmd_vel_timeout', 0.2)        # seconds
         self.declare_parameter('publish_rate', 20.0)          # Hz
+
+        # D-Pad parameters
+        self.declare_parameter('axis_dpad_x', 6)              # D-pad horizontal axis
+        self.declare_parameter('axis_dpad_y', 7)              # D-pad vertical axis
+        self.declare_parameter('dpad_speed', 1.0)             # D-pad speed multiplier
         
         # Get parameters
         self.axis_linear_x = self.get_parameter('axis_linear_x').value
@@ -80,7 +85,12 @@ class S1JoystickTeleop(Node):
         
         self.cmd_vel_timeout = self.get_parameter('cmd_vel_timeout').value
         self.publish_rate = self.get_parameter('publish_rate').value
-        
+
+        # D-Pad parameters
+        self.axis_dpad_x = self.get_parameter('axis_dpad_x').value
+        self.axis_dpad_y = self.get_parameter('axis_dpad_y').value
+        self.dpad_speed = self.get_parameter('dpad_speed').value
+
         # Internal state
         self.last_joy_msg: Optional[Joy] = None
         self.emergency_stop = False
@@ -218,7 +228,15 @@ class S1JoystickTeleop(Node):
             
         if len(joy_msg.axes) > self.axis_angular_z:
             angular_z_raw = joy_msg.axes[self.axis_angular_z]
-            
+
+        # Read D-pad axes (discrete: -1.0, 0.0, or 1.0)
+        dpad_x = 0.0  # Left/Right
+        dpad_y = 0.0  # Up/Down (forward/backward)
+        if len(joy_msg.axes) > self.axis_dpad_x:
+            dpad_x = joy_msg.axes[self.axis_dpad_x]
+        if len(joy_msg.axes) > self.axis_dpad_y:
+            dpad_y = joy_msg.axes[self.axis_dpad_y]
+
         # SAFETY: Verify we're not accidentally using trigger axes (2 or 5)
         #if self.axis_angular_z == 2 or self.axis_angular_z == 5:
         #    self.get_logger().warn(f'WARNING: axis_angular_z is set to {self.axis_angular_z} which is typically a trigger axis!')
@@ -251,23 +269,32 @@ class S1JoystickTeleop(Node):
             speed_multiplier = self.slow_multiplier
         
         # Apply scaling and limits with embedded_joystick_control conventions
-        # SAFETY: Ensure exact zero values when deadzone inputs are zero
-        if abs(linear_x_deadzone) < 0.001:
+        # D-pad overrides analog stick when pressed (discrete input for precise control)
+
+        # Linear X: Forward/backward
+        if abs(dpad_y) > 0.5:
+            # D-pad up/down pressed - use discrete value for immediate response
+            cmd_vel.linear.x = dpad_y * self.max_linear_vel * self.dpad_speed * speed_multiplier
+        elif abs(linear_x_deadzone) < 0.001:
             cmd_vel.linear.x = 0.0
         else:
-            # Linear X: Forward/backward - REVERSED sign (positive stick forward = positive cmd_vel)
+            # Analog stick - REVERSED sign (positive stick forward = positive cmd_vel)
             cmd_vel.linear.x = self.clamp(
-                linear_x_deadzone * self.max_linear_vel * speed_multiplier,  # REVERSED: removed inversion
+                linear_x_deadzone * self.max_linear_vel * speed_multiplier,
                 -self.max_linear_vel * speed_multiplier,
                 self.max_linear_vel * speed_multiplier
             )
-        
-        if abs(linear_y_deadzone) < 0.001:
+
+        # Linear Y: Left/right strafe
+        if abs(dpad_x) > 0.5:
+            # D-pad left/right pressed - use discrete value for immediate response
+            cmd_vel.linear.y = -dpad_x * self.max_linear_vel * self.dpad_speed * speed_multiplier
+        elif abs(linear_y_deadzone) < 0.001:
             cmd_vel.linear.y = 0.0
         else:
-            # Linear Y: Left/right strafe - REVERSED sign (left stick = negative cmd_vel)
+            # Analog stick - REVERSED sign (left stick = negative cmd_vel)
             cmd_vel.linear.y = self.clamp(
-                -linear_y_deadzone * self.max_linear_vel * speed_multiplier,  # REVERSED: added inversion
+                -linear_y_deadzone * self.max_linear_vel * speed_multiplier,
                 -self.max_linear_vel * speed_multiplier,
                 self.max_linear_vel * speed_multiplier
             )
