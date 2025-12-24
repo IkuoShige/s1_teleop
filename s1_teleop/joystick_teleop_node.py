@@ -250,10 +250,10 @@ class S1JoystickTeleop(Node):
         linear_y_deadzone = self.apply_deadzone(linear_y_raw)
         angular_z_deadzone = self.apply_deadzone(angular_z_raw)
         
-        # Apply embedded_joystick_control mapping and sign conventions (REVERSED):
-        # - Left stick X → vy (strafe left positive) - REVERSED
-        # - Left stick Y → vx (forward/backward, stick forward = positive) - REVERSED  
-        # - Right stick X → vz (rotate left positive) - REVERSED
+        # Apply ROS REP-103 coordinate convention:
+        # - Left stick X → vy (stick left = positive Y = robot moves left)
+        # - Left stick Y → vx (stick forward = positive X = robot moves forward)
+        # - Right stick X → vz (stick left = positive Z = robot rotates CCW)
         
         # Determine speed multiplier
         speed_multiplier = 1.0
@@ -285,26 +285,27 @@ class S1JoystickTeleop(Node):
                 self.max_linear_vel * speed_multiplier
             )
 
-        # Linear Y: Left/right strafe
+        # Linear Y: Left/right strafe (ROS convention: Y+ = left)
         if abs(dpad_x) > 0.5:
             # D-pad left/right pressed - use discrete value for immediate response
-            cmd_vel.linear.y = -dpad_x * self.max_linear_vel * self.dpad_speed * speed_multiplier
+            cmd_vel.linear.y = dpad_x * self.max_linear_vel * self.dpad_speed * speed_multiplier
         elif abs(linear_y_deadzone) < 0.001:
             cmd_vel.linear.y = 0.0
         else:
-            # Analog stick - REVERSED sign (left stick = negative cmd_vel)
+            # Analog stick (stick left = positive Y = robot moves left)
             cmd_vel.linear.y = self.clamp(
-                -linear_y_deadzone * self.max_linear_vel * speed_multiplier,
+                linear_y_deadzone * self.max_linear_vel * speed_multiplier,
                 -self.max_linear_vel * speed_multiplier,
                 self.max_linear_vel * speed_multiplier
             )
         
+        # Angular Z: Rotation (ROS convention: Z+ = counter-clockwise)
         if abs(angular_z_deadzone) < 0.001:
             cmd_vel.angular.z = 0.0
         else:
-            # Angular Z: Rotation - REVERSED sign (left stick = positive cmd_vel)
+            # Stick left = positive Z = robot rotates counter-clockwise (left)
             cmd_vel.angular.z = self.clamp(
-                -angular_z_deadzone * self.max_angular_vel * speed_multiplier,  # REVERSED: added inversion
+                angular_z_deadzone * self.max_angular_vel * speed_multiplier,
                 -self.max_angular_vel * speed_multiplier,
                 self.max_angular_vel * speed_multiplier
             )
